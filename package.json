@@ -1,9 +1,9 @@
 {
   "name": "sudoku-arena-v3",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "private": true,
   "scripts": {
-    "build": "node --check engine.js && node --check variants.js && node --check server.js && node --check public/app.js && npm test",
+    "build": "node --check engine.js && node --check variants.js && node --check guide.js && node --check server.js && node --check public/app.js && npm test",
     "start": "node server.js",
     "test": "node test.js"
   },
