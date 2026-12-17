@@ -8,6 +8,17 @@ function solve(given,kind,cages=[],limit=2,random=false,budget=250000){let b=giv
  for(let i of range){let n=b[i];if(n){if(!(mask(i)&bit(n)))return {count:0,solution:null};put(i,n,true)}}
  function dfs(){if(++nodes>budget){aborted=true;return}let best=-1,mm=0,min=10;for(let i of range)if(!b[i]){let m=mask(i),k=count(m);if(!k)return;if(k<min){best=i;mm=m;min=k;if(k===1)break}}if(best<0){solutions++;first??=b.slice();return}let nums=[];for(let n=1;n<=9;n++)if(mm&bit(n))nums.push(n);if(random)nums=shuffle(nums);for(let n of nums){put(best,n,true);dfs();put(best,n,false);if(solutions>=limit||aborted)return}}
  dfs();return {count:solutions,solution:first,aborted,nodes};}
-function makeCages(solution,level){let left=new Set(range),out=[];const size=[2,3,3,4,4,5][level];while(left.size){let i=shuffle(left)[0],cells=[i],used=new Set([solution[i]]);left.delete(i);let target=Math.max(2, size-(Math.random()<0.35?1:0));while(cells.length<target){let next=shuffle(new Set(cells.flatMap(j=>[j>=9?j-9:-1,j<72?j+9:-1,j%9?j-1:-1,j%9<8?j+1:-1]).filter(j=>left.has(j)&&!used.has(solution[j]))))[0];if(next===undefined)break;cells.push(next);used.add(solution[next]);left.delete(next)}out.push({cells:cells.sort((a,b)=>a-b),sum:cells.reduce((a,j)=>a+solution[j],0)})}return out;}
-function generate(kind='classic',level=0){const solution=solve(Array(81).fill(0),kind,[],1,true,500000).solution;if(!solution)throw Error('Không tạo được đề');const cages=kind==='killer'?makeCages(solution,level):[];let board=solution.slice(),target=(kind==='killer'?[24,18,12,8,4,0]:kind==='x'?[42,36,31,26,22,18]:[43,37,33,29,26,23])[level];for(let i of shuffle(range)){if(board.filter(Boolean).length<=target)break;let old=board[i];board[i]=0;let t=solve(board,kind,cages,2,false,60000);if(t.count!==1||t.aborted)board[i]=old;}return {board,solution,cages,kind,level};}
+function makeCages(solution,level){let left=new Set(range),out=[];const size=[2,3,3,4,4,5,6,7][level];while(left.size){let i=shuffle(left)[0],cells=[i],used=new Set([solution[i]]);left.delete(i);let target=Math.max(2, size-(Math.random()<(level>=6?0.15:0.35)?1:0));while(cells.length<target){let next=shuffle(new Set(cells.flatMap(j=>[j>=9?j-9:-1,j<72?j+9:-1,j%9?j-1:-1,j%9<8?j+1:-1]).filter(j=>left.has(j)&&!used.has(solution[j]))))[0];if(next===undefined)break;cells.push(next);used.add(solution[next]);left.delete(next)}out.push({cells:cells.sort((a,b)=>a-b),sum:cells.reduce((a,j)=>a+solution[j],0)})}return out;}
+function candidate(kind,level){const solution=solve(Array(81).fill(0),kind,[],1,true,500000).solution;if(!solution)throw Error('Không tạo được đề');const cages=kind==='killer'?makeCages(solution,level):[];let board=solution.slice(),target=(kind==='killer'?[24,18,12,8,4,2,0,0]:kind==='x'?[42,36,31,26,22,19,16,14]:[43,37,33,29,26,24,22,20])[level];for(let i of shuffle(range)){if(board.filter(Boolean).length<=target)break;let old=board[i];board[i]=0;let t=solve(board,kind,cages,2,false,60000);if(t.count!==1||t.aborted)board[i]=old;}return {board,solution,cages,kind,level};}
+// Select harder candidates using fewer givens and search effort, with a bounded retry count.
+// Difficulty is heuristic; exact human solving technique tiers are not guaranteed.
+function generate(kind='classic',level=0){
+ let best=null,weight=-Infinity,tries=level>=6&&kind!=='killer'?(level===7?4:2):1;
+ for(let t=0;t<tries;t++){
+  let p=candidate(kind,level),s=solve(p.board,kind,p.cages,1,false,100000);
+  let rank=(81-p.board.filter(Boolean).length)*100+Math.min(99,Math.log2(1+s.nodes)*7);
+  if(rank>weight){best=p;weight=rank;}
+ }
+ return best;
+}
 module.exports={generate,solve};
