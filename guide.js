@@ -28,9 +28,19 @@ function explain(q,b){const n=q.size||9,w=q.width||9,us=units(q),empty=b.map((v,
  if(unknown.length){reason.push('Các nhánh '+show(unknown)+' vượt giới hạn kiểm tra. Bước này dùng nghiệm đã xác minh của đề để gợi ý '+label(q,answer)+', không phải chứng minh loại trừ đầy đủ.');return step(i,answer,'Gợi ý từ nghiệm đã xác minh',reason,marks.get(i))}
  reason.push('Vậy chỉ '+label(q,answer)+' còn khả thi.');return step(i,answer,'Loại trừ bằng thử nhánh',reason,marks.get(i));
 }
-function guideView(p,q,advance=false){if(!p.guide)p.guide={board:p.board.map((v,i)=>q.board[i]!==0?q.board[i]:v===q.solution[i]?v:0),steps:0,pending:null};
- const g=p.guide;if(advance&&g.pending){g.board[g.pending.i]=g.pending.n;g.steps++;g.pending=null}
- if(!g.pending&&g.board.includes(0))g.pending=explain(q,g.board);
- return {board:g.board,step:g.pending,steps:g.steps,done:!g.board.includes(0)};
+function practiceState(p,q){if(!p.guide)p.guide={board:p.board.map((v,i)=>q.board[i]!==0?q.board[i]:v===q.solution[i]?v:0),steps:0,pending:null,wrong:[],revision:0};return p.guide}
+function practiceView(p,q){const g=practiceState(p,q);const total=q.board.filter(v=>v===0).length,correct=q.board.reduce((a,v,i)=>a+(v===0&&g.board[i]===q.solution[i]?1:0),0);
+ return {board:g.board,wrong:g.wrong,steps:g.steps,revision:g.revision,correct,total,done:correct===total};
 }
-module.exports={explain,guideView};
+function practiceMove(p,q,d){const g=practiceState(p,q),{i,n}=d;if(!Number.isInteger(i)||i<0||i>=q.board.length||q.board[i]!==0||!Number.isInteger(n)||n<0||n>(q.size||9))throw Error('Ô hoặc số không hợp lệ');if(practiceView(p,q).done)return practiceView(p,q);
+ if(g.board[i]!==n){g.board[i]=n;g.wrong=g.wrong.filter(j=>j!==i);if(n&&n!==q.solution[i])g.wrong.push(i);g.pending=null;g.revision++}return practiceView(p,q);
+}
+function guideView(p,q,advance=false){const g=practiceState(p,q);
+ if(advance&&g.pending){g.board[g.pending.i]=g.pending.n;g.steps++;g.pending=null;g.revision++}
+ // Incorrect practice entries are excluded from logical deductions, but are retained on the self-play board.
+ const clean=g.board.map((v,i)=>q.board[i]!==0?q.board[i]:v===q.solution[i]?v:0);
+ if(!g.pending&&clean.includes(0))g.pending=explain(q,clean);
+ g.wrong=g.board.map((v,i)=>q.board[i]===0&&v>0&&v!==q.solution[i]?i:-1).filter(i=>i>=0);
+ return {...practiceView(p,q),step:g.pending};
+}
+module.exports={explain,guideView,practiceView,practiceMove};

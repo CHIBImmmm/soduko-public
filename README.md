@@ -1,4 +1,4 @@
-# Sudoku Arena 5.1
+# Sudoku Arena 5.2
 Classic, Killer, X, Thermo, Wordoku, Samurai, Mini 4×4, Mini 6×6 và Mega 16×16 với 8 độ khó: Dễ, Trung bình, Khó, Cực khó, Chuyên gia, Bậc thầy, Huyền thoại, Thần cấp.
 ## Thi đấu
 Tạo phòng tối đa 2, 3, 4 hoặc 5 người. Chủ phòng bắt đầu khi ít nhất 2 người tham gia. Điền đúng ô mới +100 điểm, sai -50 (sàn 0). Ai sai 3 lần bị loại riêng và những người khác tiếp tục. Người hoàn thành chính xác đầu tiên thắng; mọi người khác vẫn chơi đến khi tự hoàn thành hoặc bị loại. Không tự động thắng khi chỉ còn một người đang chơi. Các hạng còn lại xếp theo trạng thái, tiến độ, điểm, lỗi; những người bị loại xếp theo thời điểm bị loại (muộn hơn xếp cao hơn). Tất cả dùng chung đề và mốc giờ, không cần đăng nhập.
@@ -13,3 +13,6 @@ Mỗi phép một lần mỗi trận, chọn đối thủ còn hoạt động. M
 
 ## Về đích độc lập và hướng dẫn
 Thứ hạng hoàn thành ghi nhận theo thứ tự về đích. Cả phòng chỉ kết thúc khi không còn ai đang giải. Người hết mạng được mở bản học riêng, giữ ô đúng và bỏ ô sai. Gợi ý ứng viên duy nhất, vị trí duy nhất, ràng buộc Killer/Thermo/X và thử nhánh khi cần; nếu giới hạn tìm kiếm không chứng minh hết, ghi rõ gợi ý từ nghiệm đã xác minh. Gợi ý không thay đổi điểm, tiến độ, mạng hoặc xếp hạng trận. Chỉ phiên hết mạng được phép gọi API hướng dẫn; người chơi vẫn có thể tự chia sẻ đáp án ngoài trò chơi.
+
+## Sau khi hết mạng (5.2)
+Người chơi tự chọn giải tiếp không tính điểm hoặc hướng dẫn từng ô; có thể chuyển qua lại trên một bản sao riêng của bàn chơi. Các ô đúng được giữ, ô sai ban đầu xóa. Ô sai mới chỉ đánh dấu đỏ, không trừ mạng hay điểm. Kết quả chính thức không đổi. Áp dụng cả chơi đơn và phòng online; người đang thi đấu không có quyền truy cập API luyện tập. Tiến độ luyện tập riêng không được đưa vào bảng xếp hạng.
