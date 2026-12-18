@@ -5,7 +5,7 @@ async function api(route,data){let r=await fetch('/api/'+route,{method:'POST',he
 let tutorial=null,guideLoading=false,guideOpen=false,guideReveal=false,practiceMode='choice';
 const practiceActive=()=>practiceMode==='free'||practiceMode==='guide';
 const shownBoard=()=>practiceActive()&&tutorial?tutorial.board:state?.board||[];
-function resetBoard(q){tutorial=null;guideOpen=false;guideReveal=false;guideLoading=false;practiceMode='choice';wrongCell=-1;wrongValue=0;selected=-1;notes=Array.from({length:q?.board.length||81},()=>new Set);history=[];noting=false;document.querySelector('[data-tool=notes]').classList.remove('active')}
+function resetBoard(q){boardView=null;tutorial=null;guideOpen=false;guideReveal=false;guideLoading=false;practiceMode='choice';wrongCell=-1;wrongValue=0;selected=-1;notes=Array.from({length:q?.board.length||81},()=>new Set);history=[];noting=false;document.querySelector('[data-tool=notes]').classList.remove('active')}
 function apply(s){let isNew=!state?.puzzle||s.start!==state.start;if(isNew){resetBoard(s.puzzle);lastEvent=0;magicTarget=null}else if((s.revision||0)!==(state.revision||0)){history=[];for(let i=0;i<s.board.length;i++)if(state.board[i]&&!s.board[i])notes[i].clear()}state=s;offset=s.now-Date.now();if(mode==='room'&&s.phase==='lobby')renderWaiting();else if(s.puzzle)renderGame()}
 function saveSession(){try{if(mode==='room')sessionStorage.setItem('sudoku-room',JSON.stringify(session));else sessionStorage.removeItem('sudoku-room')}catch{}}
 async function action(fn){if(busy)return;busy=true;try{await fn()}catch(e){notify(e.message)}finally{busy=false}}
@@ -27,21 +27,114 @@ function renderMagic(){let show=mode==='room'&&state.magic;$('magicPanel').hidde
  $('spellButtons').replaceChildren(...spellList.map(([key,title,desc])=>{let used=state.used?.includes(key),b=elem('button','spell'+(used?' spent':'')),top=elem('strong','',title+(used?' ✓':''));b.append(top,elem('small','',used?'Đã sử dụng':desc));b.disabled=!active||used||(key!=='shield'&&magicTarget===null);b.onclick=()=>roomAction('spell',{spell:key,target:magicTarget});return b}));
  let ev=state.event;if(ev&&ev.id!==lastEvent){lastEvent=ev.id;let title=spellList.find(x=>x[0]===ev.spell)?.[1]||ev.spell;text('magicEvent',ev.from+' → '+ev.to+': '+title+(ev.blocked?' · Bị lá chắn chặn':ev.erased?' · Xóa '+ev.erased+' ô':''))}if(!ev)text('magicEvent','Mỗi phép dùng 1 lần trong trận.');
 }
-function showEffects(){let list=spellList.filter(([k])=>effectOn(k)).map(([k,title])=>title+' '+Math.max(1,Math.ceil((effects()[k]-(Date.now()+offset))/1000))+'s');if(state?.shield)list.push('Lá chắn sẵn sàng');text('effectStatus',list.join(' · ')||'Không có hiệu ứng');$('board').classList.toggle('fogged',effectOn('fog'));$('board').classList.toggle('rotated',effectOn('rotate'));$('board').classList.toggle('frozen',effectOn('freeze'));if($('pad').dataset.blind!==String(effectOn('blind')))renderPad()}
-function svgElement(tag,attrs){let e=document.createElementNS('http://www.w3.org/2000/svg',tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));return e}
-function renderBoard(){const q=state.puzzle,b=shownBoard(),w=q.width||9,n=q.size||9,br=q.br||3,bc=q.bc||3,orig=q.origins||[[0,0]],r=Math.floor(selected/w),c=selected%w,v=b[selected],board=$('board');board.style.gridTemplateColumns='repeat('+w+',minmax(0,1fr))';board.classList.toggle('large',w>=16);board.classList.toggle('samurai',q.kind==='samurai');$('game').classList.toggle('widegame',w>=16);let cmap=new Map;q.cages.forEach((g,j)=>g.cells.forEach(i=>cmap.set(i,j)));let els=[];
- for(let i=0;i<q.board.length;i++){let rr=Math.floor(i/w),cc=i%w;if(q.board[i]===-1){els.push(elem('div','hole'));continue}
- let grids=orig.filter(([a,z])=>rr>=a&&rr<a+n&&cc>=z&&cc<z+n),related=selected>=0&&grids.some(([a,z])=>r>=a&&r<a+n&&c>=z&&c<z+n&&(rr===r||cc===c||(Math.floor((rr-a)/br)===Math.floor((r-a)/br)&&Math.floor((cc-z)/bc)===Math.floor((c-z)/bc))));
- let cl=['cell'];if(q.board[i]>0)cl.push('given');if(q.kind==='x'&&(rr===cc||rr+cc===8))cl.push('diag');if(related)cl.push('related');if(v>0&&b[i]===v)cl.push('same');if(i===selected)cl.push('selected');if((practiceActive()&&tutorial?tutorial.wrong:state.wrong)?.includes(i))cl.push('wrong');if(guideOpen&&tutorial?.step?.highlight.includes(i))cl.push('guide-related');if(guideOpen&&tutorial?.step?.i===i)cl.push('guide-focus');let e=elem('button',cl.join(' '));let sides={Top:grids.some(([a,z])=>(rr-a)%br===0),Bottom:grids.some(([a,z])=>(rr-a+1)%br===0),Left:grids.some(([a,z])=>(cc-z)%bc===0),Right:grids.some(([a,z])=>(cc-z+1)%bc===0)};
- for(let [side,strong] of Object.entries(sides)){e.style['border'+side+'Width']=strong?'1.5px':(side==='Right'||side==='Bottom'?'0.5px':'0');e.style['border'+side+'Color']=strong?'#203b60':'#b6c4d1';e.style['border'+side+'Style']='solid'}
- e.setAttribute('aria-label','Hàng '+(rr+1)+' cột '+(cc+1)+': '+(effectOn('fog')?'ẩn':label(b[i],q)||'trống'));e.onclick=()=>{selected=i;renderBoard()};e.append(elem('span','glyph',label(b[i],q)));
- if(cmap.has(i)){let j=cmap.get(i),g=q.cages[j],cage=elem('span','cage');if(rr===0||cmap.get(i-w)!==j)cage.style.borderTopWidth='1px';else cage.style.top='0';if(rr===w-1||cmap.get(i+w)!==j)cage.style.borderBottomWidth='1px';else cage.style.bottom='0';if(cc===0||cmap.get(i-1)!==j)cage.style.borderLeftWidth='1px';else cage.style.left='0';if(cc===w-1||cmap.get(i+1)!==j)cage.style.borderRightWidth='1px';else cage.style.right='0';e.append(cage);if(g.cells[0]===i)e.append(elem('span','sum',g.sum))}
- if(!guideOpen&&!b[i]&&notes[i]?.size){let x=elem('span','notes');x.style.gridTemplateColumns='repeat('+Math.ceil(Math.sqrt(n))+',1fr)';for(let j=1;j<=n;j++)x.append(elem('span','',notes[i].has(j)?label(j,q):''));e.append(x)}els.push(e)}
- board.replaceChildren(...els);
- if(q.thermos?.length){let svg=svgElement('svg',{viewBox:'0 0 '+w+' '+w,ariaHidden:'true',class:'thermos'});for(let p of q.thermos){let pts=p.map(i=>(i%w+.5)+','+(Math.floor(i/w)+.5)).join(' ');svg.append(svgElement('polyline',{points:pts,stroke:'#8d9eb3','stroke-opacity':'.52','stroke-width':'.24','stroke-linecap':'round','stroke-linejoin':'round',fill:'none'}));svg.append(svgElement('circle',{cx:p[0]%w+.5,cy:Math.floor(p[0]/w)+.5,r:'.31',fill:'#8d9eb3','fill-opacity':'.52'}))}board.append(svg)}
- board.classList.toggle('fogged',effectOn('fog'));board.classList.toggle('rotated',effectOn('rotate'));board.classList.toggle('frozen',effectOn('freeze'));
+function showEffects(){let list=spellList.filter(([k])=>effectOn(k)).map(([k,title])=>title+' '+Math.max(1,Math.ceil((effects()[k]-(Date.now()+offset))/1000))+'s');if(state?.shield)list.push('Lá chắn sẵn sàng');text('effectStatus',list.join(' · ')||'Không có hiệu ứng');$('board').classList.toggle('fogged',effectOn('fog'));syncRotation();$('board').classList.toggle('frozen',effectOn('freeze'));if($('pad').dataset.blind!==String(effectOn('blind')))renderPad()}
+function syncRotation() {
+  const rotated = effectOn('rotate');
+  if ($('board').classList.contains('rotated')===rotated) return;
+  $('board').classList.toggle('rotated',rotated);
+  revealCell(true);
 }
-function renderPad(){if(!state?.puzzle)return;let q=state.puzzle,n=q.size||9,blind=effectOn('blind'),numbers=Array.from({length:n},(_,i)=>i+1);if(blind)numbers.sort((a,b)=>((a*7+3)%17)-((b*7+3)%17));$('pad').dataset.blind=String(blind);$('pad').style.setProperty('--pad-columns',n===16?4:n===4?4:n===6?3:3);$('pad').replaceChildren(...numbers.map(v=>{let b=elem('button','',label(v,q));if(q.kind!=='samurai')b.append(elem('small','',Math.max(0,n-shownBoard().filter(x=>x===v).length)));b.disabled=practiceMode==='free'?!tutorial||tutorial.done:guideOpen||player().eliminated||player().place!=null||state.phase!=='playing';b.onclick=()=>input(v);return b}))}
+
+function setZoom(on) {
+  const wrap = $('boardwrap'), button = $('zoom');
+  wrap.classList.toggle('zoomed',on);
+  button.setAttribute('aria-pressed',String(on));
+  button.title = on ? 'Thu bàn vừa khung' : 'Phóng to bàn';
+  button.setAttribute('aria-label',button.title);
+  if (!on) wrap.scrollTo(0,0);
+  else revealCell(true);
+}
+$('zoom').onclick = () => setZoom(!$('boardwrap').classList.contains('zoomed'));
+
+function revealCell(center=false) {
+  const wrap = $('boardwrap');
+  if (!wrap.classList.contains('zoomed')) return;
+  const cell = $('board').children[selected];
+  if (!cell) return;
+  const a = wrap.getBoundingClientRect(), b = cell.getBoundingClientRect();
+  const margin = 4;
+  if (center || b.left<a.left+margin || b.right>a.left+wrap.clientWidth-margin)
+    wrap.scrollLeft += b.left-a.left+(b.width-wrap.clientWidth)/2;
+  if (center || b.top<a.top+margin || b.bottom>a.top+wrap.clientHeight-margin)
+    wrap.scrollTop += b.top-a.top+(b.height-wrap.clientHeight)/2;
+}
+
+// Static artwork and buttons survive selection changes and online polling.
+let boardView;
+function buildBoard(q) {
+  const board = $('board'), w = q.width;
+  $('boardwrap').style.setProperty('--width',w);
+  board.dataset.kind = q.kind;
+  board.classList.toggle('large',w>=16);
+  $('game').classList.toggle('widegame',w>=16);
+  const art = boardArtwork(q), outlines = art.querySelectorAll('.cage');
+  const cages = new Map();
+  q.cages.forEach((cage,j) => cage.cells.forEach(i => cages.set(i,j)));
+  const cells = q.board.map((value,i) => {
+    if (value===-1) return {el:elem('div','hole')};
+    const row=Math.floor(i/w), col=i%w;
+    const grids=q.origins.filter(([a,z]) => row>=a && row<a+q.size && col>=z && col<z+q.size);
+    const el=elem('button','cell'), glyph=elem('span','glyph');
+    el.type='button';
+    el.onclick=()=>{selected=i;renderBoard()};
+    el.append(glyph);
+    const cage=q.cages[cages.get(i)];
+    const sum=cage?.cells[0]===i ? cage.sum : null;
+    if (sum!=null) el.append(elem('span','sum',sum));
+    return {el,glyph,row,col,grids,sum};
+  });
+  board.replaceChildren(...cells.map(cell=>cell.el),art);
+  setZoom(false);
+  return {cells,cages,outlines,selection:-1};
+}
+
+function renderBoard() {
+  const q=state.puzzle, b=shownBoard(), w=q.width, n=q.size, board=$('board');
+  boardView ??= buildBoard(q);
+  const {cells,cages,outlines}=boardView, activeCage=cages.get(selected);
+  const r=Math.floor(selected/w), c=selected%w, v=b[selected];
+  const wrong=practiceActive() && tutorial ? tutorial.wrong : state.wrong;
+  const step=guideOpen && tutorial?.step, fog=effectOn('fog');
+  outlines.forEach((path,j)=>path.classList.toggle('active',j===activeCage));
+
+  cells.forEach(({el,glyph,row,col,grids,sum},i) => {
+    if (!glyph) return;
+    const related=selected>=0 && grids.some(([a,z]) =>
+      r>=a && r<a+n && c>=z && c<z+n && (row===r || col===c ||
+      (Math.floor((row-a)/q.br)===Math.floor((r-a)/q.br) &&
+       Math.floor((col-z)/q.bc)===Math.floor((c-z)/q.bc))));
+    const cl=['cell'];
+    if (q.board[i]>0) cl.push('given');
+    if (sum!=null) cl.push('has-sum');
+    if (grids.length>1) cl.push('shared');
+    if (q.kind==='x' && (row===col || row+col===w-1)) cl.push('diag');
+    if (related) cl.push('related');
+    if (activeCage!=null && activeCage===cages.get(i)) cl.push('cage-focus');
+    if (v>0 && b[i]===v) cl.push('same');
+    if (i===selected) cl.push('selected');
+    if (wrong?.includes(i)) cl.push('wrong');
+    if (step && step.highlight.includes(i)) cl.push('guide-related');
+    if (step && step.i===i) cl.push('guide-focus');
+    el.className=cl.join(' ');
+    const symbol=label(b[i],q);
+    el.setAttribute('aria-label','Hàng '+(row+1)+' cột '+(col+1)+': '+
+      (fog?'ẩn':symbol||'trống')+(sum!=null?', tổng vùng '+sum:''));
+    if (glyph.textContent!==symbol) glyph.textContent=symbol;
+    el.querySelector('.notes')?.remove();
+    if (!guideOpen && !b[i] && notes[i]?.size) {
+      const x=elem('span','notes');
+      x.style.gridTemplateColumns='repeat('+Math.ceil(Math.sqrt(n))+',1fr)';
+      for (let j=1;j<=n;j++) x.append(elem('span','',notes[i].has(j)?label(j,q):''));
+      el.append(x);
+    }
+  });
+  board.classList.toggle('fogged',fog);
+  syncRotation();
+  board.classList.toggle('frozen',effectOn('freeze'));
+  if (boardView.selection!==selected) revealCell();
+  boardView.selection=selected;
+}
+function renderPad(){if(!state?.puzzle)return;let q=state.puzzle,n=q.size||9,blind=effectOn('blind'),numbers=Array.from({length:n},(_,i)=>i+1);if(blind)numbers.sort((a,b)=>((a*7+3)%17)-((b*7+3)%17));$('pad').dataset.blind=String(blind);$('pad').style.setProperty('--pad-columns',n===16||n===4?4:3);$('pad').style.setProperty('--mobile-columns',n===16?8:n);$('pad').replaceChildren(...numbers.map(v=>{let b=elem('button','',label(v,q));if(q.kind!=='samurai')b.append(elem('small','',Math.max(0,n-shownBoard().filter(x=>x===v).length)));b.disabled=practiceMode==='free'?!tutorial||tutorial.done:guideOpen||player().eliminated||player().place!=null||state.phase!=='playing';b.onclick=()=>input(v);return b}))}
 function guideEligible(){return !!state?.puzzle&&(mode==='room'?player().eliminated&&player().errors>=3&&!player().left:state.reason==='errors')}
 async function loadPractice(nextMode,route,data={}){
  if(guideLoading||busy||!guideEligible())return;guideLoading=true;busy=true;let key=state.start,token=session.token;
@@ -71,6 +164,6 @@ async function undo(){let h=history.pop();if(!h)return;selected=h.i;await input(
 async function hint(){if(practiceMode==='free'){await fetchGuide(false);return}if(mode!=='solo')return;await action(async()=>apply(await api('solo/hint',session)))}
 async function goHome(){if(busy)return;if(mode==='room'&&state?.phase==='playing'&&!player().eliminated&&player().place==null&&!confirm('Rời trận sẽ bị xử thua. Bạn chắc chắn?'))return;if(mode==='room'&&session){try{await api('leave',session)}catch(e){notify(e.message)}}mode=null;state=null;session=null;saveSession();screen('lobby');notify('');if(location.search)window.history.replaceState({},'',location.pathname)}
 $('solo').onclick=newSolo;$('create').onclick=create;$('join').onclick=join;$('home').onclick=goHome;$('resultHome').onclick=goHome;$('start').onclick=()=>roomAction('start');$('new').onclick=()=>{if(state?.phase==='done'||confirm('Tạo đề mới?'))newSolo()};$('again').onclick=()=>mode==='room'?roomAction('start'):newSolo();$('copy').onclick=async()=>{let link=new URL(location.href);link.search='';link.searchParams.set('room',state.code);try{await navigator.clipboard.writeText(link.href);notify('Đã sao chép link mời!')}catch{prompt('Sao chép link mời:',link.href)}};
-document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{switch(b.dataset.tool){case'undo':undo();break;case'erase':input(0);break;case'notes':noting=!noting;b.classList.toggle('active',noting);break;case'hint':hint();break}});document.addEventListener('keydown',e=>{if($('game').hidden||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)||e.repeat)return;let q=state?.puzzle,upper=e.key.toUpperCase(),num=/^[1-9]$/.test(e.key)?+e.key:q?.kind==='letters'&&/^[A-I]$/.test(upper)?upper.charCodeAt(0)-64:q?.size===16&&/^[A-G]$/.test(upper)?upper.charCodeAt(0)-55:0;if(num&&num<=(q?.size||9)){e.preventDefault();input(num)}else if(['Backspace','Delete','0'].includes(e.key)){e.preventDefault();input(0)}else if(e.key.startsWith('Arrow')){e.preventDefault();let w=q.width||9,d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-w,ArrowDown:w}[e.key]*(effectOn('rotate')?-1:1),i=selected<0?q.board.findIndex(v=>v!==-1):selected+d;while(i>=0&&i<q.board.length&&q.board[i]===-1)i+=d;if(i>=0&&i<q.board.length)selected=i;renderBoard()}else if(e.key.toLowerCase()==='n')document.querySelector('[data-tool=notes]').click()});
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{switch(b.dataset.tool){case'undo':undo();break;case'erase':input(0);break;case'notes':noting=!noting;b.classList.toggle('active',noting);break;case'hint':hint();break}});document.addEventListener('keydown',e=>{if($('game').hidden||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName)||e.repeat)return;let q=state?.puzzle,upper=e.key.toUpperCase(),num=/^[1-9]$/.test(e.key)?+e.key:q?.kind==='letters'&&/^[A-I]$/.test(upper)?upper.charCodeAt(0)-64:q?.size===16&&/^[A-G]$/.test(upper)?upper.charCodeAt(0)-55:0;if(num&&num<=(q?.size||9)){e.preventDefault();input(num)}else if(['Backspace','Delete','0'].includes(e.key)){e.preventDefault();input(0)}else if(e.key.startsWith('Arrow')){e.preventDefault();let w=q.width||9,d={ArrowLeft:-1,ArrowRight:1,ArrowUp:-w,ArrowDown:w}[e.key]*(effectOn('rotate')?-1:1),i=selected<0?q.board.findIndex(v=>v!==-1):selected+d;while(i>=0&&i<q.board.length&&q.board[i]===-1)i+=d;if(i>=0&&i<q.board.length)selected=i;renderBoard();$('board').children[selected]?.focus({preventScroll:true})}else if(e.key.toLowerCase()==='n')document.querySelector('[data-tool=notes]').click()});
 setInterval(renderClock,150);setInterval(async()=>{if(mode!=='room'||busy||!session)return;busy=true;try{let j=await api('state',session);if(mode==='room')apply(j.state)}catch(e){if(/Không tìm thấy phòng|Phiên không hợp lệ/.test(e.message)){mode=null;state=null;session=null;saveSession();screen('lobby')}notify(e.message)}finally{busy=false}},950);
 let room=new URLSearchParams(location.search).get('room');if(room)$('joincode').value=room.slice(0,6);try{let saved=JSON.parse(sessionStorage.getItem('sudoku-room'));if(saved&&(!room||room===saved.code)){mode='room';session=saved;roomAction('state')}}catch{}
